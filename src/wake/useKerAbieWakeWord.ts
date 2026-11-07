@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { greetingHints, heardWake, wakeNames } from './wakeWord';
 
@@ -71,6 +71,10 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
     listening.current = true;
     wanted.current = true;
     if (__DEV__) console.log('[Kerabie wake] asking the phone to listen (SDK source, with audio logs)');
+    if (__DEV__ && Platform.OS === 'ios') {
+      // Another audio library (a call SDK) may have left the phone's audio session in a mode with no microphone.
+      try { console.log('[Kerabie wake] audio session before listening:', JSON.stringify(ExpoSpeechRecognitionModule.getAudioSessionCategoryAndOptionsIOS())); } catch { /* not available */ }
+    }
     try {
       ExpoSpeechRecognitionModule.start({
         lang: language,
