@@ -73,7 +73,7 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
     if (__DEV__) console.log('[Kerabie wake] asking the phone to listen (SDK source, with audio logs)');
     if (__DEV__ && Platform.OS === 'ios') {
       // Another audio library (a call SDK) may have left the phone's audio session in a mode with no microphone.
-      try { console.log('[Kerabie wake] audio session before listening:', JSON.stringify(ExpoSpeechRecognitionModule.getAudioSessionCategoryAndOptionsIOS())); } catch { /* not available */ }
+      try { console.log('[Kerabie wake] audio session before listening:', JSON.stringify(ExpoSpeechRecognitionModule.getAudioSessionCategoryAndOptionsIOS())); } catch (e) { console.log('[Kerabie wake] audio session could not be read:', String(e)); }
     }
     try {
       ExpoSpeechRecognitionModule.start({
@@ -159,7 +159,8 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
   useSpeechRecognitionEvent('nomatch', () => { if (__DEV__) console.log('[Kerabie wake] speech heard but not understood'); });
   useSpeechRecognitionEvent('volumechange', (e) => {
     // Roughly every two seconds: -2 is silence, up to 10 for loud.
-    if (__DEV__ && volumeTicks.current++ % 8 === 0) console.log('[Kerabie wake] sound level', e.value.toFixed(1));
+    // Anything above silence is logged at once, so speaking shows up even between the two-second ticks.
+    if (__DEV__ && (e.value > -1.5 || volumeTicks.current++ % 8 === 0)) console.log('[Kerabie wake] sound level', e.value.toFixed(1), e.value > -1.5 ? '(sound)' : '');
   });
 
   useSpeechRecognitionEvent('start', () => {
