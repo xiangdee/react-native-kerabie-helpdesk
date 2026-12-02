@@ -31,6 +31,39 @@ const ALLOWED_MIME = new Set([
 ]);
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25 MB — matches MAX_ATTACHMENT_BYTES server-side
 
+// Phones and Android label a file with whatever their own system calls it, so a good JPEG, zip or CSV can arrive as a
+// type that is not on the list. Mirrors normalizeMime in the backend's attachment-validation.util.ts (the server checks
+// again).
+const MIME_ALIASES: Record<string, string> = {
+  'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg', 'image/x-png': 'image/png',
+  'application/x-zip-compressed': 'application/zip', 'application/x-zip': 'application/zip', 'multipart/x-zip': 'application/zip',
+  'text/comma-separated-values': 'text/csv', 'text/x-csv': 'text/csv', 'application/csv': 'text/csv', 'application/x-csv': 'text/csv',
+};
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+  pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+const GENERIC_MIME = new Set(['', 'application/octet-stream', 'binary/octet-stream', 'application/unknown']);
+
+export function normalizeMime(reported: string | undefined, fileName: string | undefined): string {
+  const base = (reported ?? '').split(';')[0].trim().toLowerCase();
+  if (GENERIC_MIME.has(base)) return MIME_BY_EXTENSION[(fileName ?? '').split('.').pop()?.toLowerCase() ?? ''] ?? base;
+  return MIME_ALIASES[base] ?? base;
+}
+
+/** What to tell the person about a file that cannot be sent, in words that say what to do. */
+export function unsupportedTypeMessage(fileName: string | undefined, mimeType: string): string {
+  const ext = (fileName ?? '').includes('.') ? `.${(fileName ?? '').split('.').pop()?.toLowerCase()}` : '';
+  const what = ext ? `${ext} files` : mimeType ? `"${mimeType}" files` : 'That kind of file';
+  return `${what} can't be sent here. You can send images, PDF, Word, Excel, PowerPoint, CSV, TXT or ZIP files.`;
+}
+
 export const AttachmentService = {
   /**
    * Opens the native image library. Returns null if the user cancels or
@@ -96,14 +129,15 @@ export const AttachmentService = {
     if (file.size && file.size > MAX_ATTACHMENT_BYTES) {
       throw new Error(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is 25 MB.`);
     }
-    if (!ALLOWED_MIME.has(file.mimeType)) {
-      throw new Error(`File type "${file.mimeType}" is not allowed`);
+    const mimeType = normalizeMime(file.mimeType, file.name);
+    if (!ALLOWED_MIME.has(mimeType)) {
+      throw new Error(unsupportedTypeMessage(file.name, mimeType));
     }
 
     const form = new FormData();
     // React Native's FormData accepts this {uri, name, type} shape as a
     // file part — it is not a real Blob/File, so it's typed as `any` here.
-    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as any);
+    form.append('file', { uri: file.uri, name: file.name, type: mimeType } as any);
 
     const { jobId } = await ApiService.postForm<{ jobId: string }>('/public/widget/attachment', form);
 

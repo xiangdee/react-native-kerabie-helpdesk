@@ -23,9 +23,8 @@ export function KerAbieFloatingButton({ style, size = 56, badgeColor = '#ef4444'
   if (!config.configReady || config.launcherType === 'searchbar') return null;
 
   const posStyle = getPositionStyle(config.position);
-  // Same none/small/medium/large setting as the web widget's launcher, scaled to the button — 'large' is a circle.
-  const LAUNCHER_RADIUS = { none: 0, small: 0.2, medium: 0.35, large: 0.5 } as const;
-  const radius = size * (LAUNCHER_RADIUS[config.theme.borderRadius ?? 'medium'] ?? LAUNCHER_RADIUS.medium);
+  // The web widget's launcher without its text is a circle, or square when the org chose square corners; this matches.
+  const radius = config.theme.borderRadius === 'none' ? 0 : size / 2;
 
   return (
     <Animated.View style={[styles.wrapper, posStyle, style, reveal]} pointerEvents="box-none">
@@ -45,6 +44,8 @@ export function KerAbieFloatingButton({ style, size = 56, badgeColor = '#ef4444'
         {/* An explicit bubbleColor prop is a developer override — it wins over the org's gradient. */}
         <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
           <GradientLayer colors={config.theme.bubbleColor ? null : gradientColors(config.theme)} />
+          {/* Gloss: a soft highlight across the top half, like the web widget's launcher. */}
+          <View style={[styles.gloss, { borderBottomLeftRadius: size, borderBottomRightRadius: size }]} />
         </View>
         {config.theme.bubbleIcon ? (
           <Image
@@ -81,11 +82,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 10,
   },
+  gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '52%', backgroundColor: 'rgba(255,255,255,0.16)' },
   badge: {
     position: 'absolute',
     top: -4,
