@@ -44,8 +44,6 @@ export function KerAbieFloatingButton({ style, size = 56, badgeColor = '#ef4444'
         {/* An explicit bubbleColor prop is a developer override — it wins over the org's gradient. */}
         <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
           <GradientLayer colors={config.theme.bubbleColor ? null : gradientColors(config.theme)} />
-          {/* Gloss: a soft highlight across the top half, like the web widget's launcher. */}
-          <View style={[styles.gloss, { borderBottomLeftRadius: size, borderBottomRightRadius: size }]} />
         </View>
         {config.theme.bubbleIcon ? (
           <Image
@@ -83,11 +81,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    elevation: 10,
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 8,
   },
-  gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '52%', backgroundColor: 'rgba(255,255,255,0.16)' },
   badge: {
     position: 'absolute',
     top: -4,
