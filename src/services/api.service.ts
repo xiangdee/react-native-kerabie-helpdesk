@@ -1,4 +1,5 @@
 const BASE = 'https://api.kerabie.com';
+const TIMEOUT_MS = 20_000;
 
 interface ApiConfig {
   widgetKey: string;
@@ -6,6 +7,38 @@ interface ApiConfig {
 }
 
 let _config: ApiConfig | null = null;
+
+/**
+ * fetch() with a timeout and one automatic retry on timeout/network failure.
+ * The OS can leave a backgrounded app's pooled connections dead without ever
+ * telling the JS layer, so the first request after reopening the app just
+ * hangs on a connection that will never respond — plain fetch() has no
+ * timeout at all, so that hang was previously permanent, not just slow.
+ * Confirmed live as "upload timeout" / message-send timeout right after
+ * leaving and reopening the app. A request that timed out or failed before
+ * any response came back never reached the server, so retrying it once is
+ * safe regardless of method.
+ */
+async function doFetch(url: string, init: RequestInit): Promise<Response> {
+  const attempt = async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  try {
+    return await attempt();
+  } catch (err) {
+    if ((err as Error)?.name === 'AbortError' || err instanceof TypeError) {
+      return attempt();
+    }
+    throw err;
+  }
+}
 
 export const ApiService = {
   init(config: ApiConfig) {
@@ -19,7 +52,7 @@ export const ApiService = {
 
   async post<T = any>(path: string, body: unknown): Promise<T> {
     if (!_config) throw new Error('ApiService not initialized');
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await doFetch(`${BASE}${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -40,7 +73,7 @@ export const ApiService = {
   // FormData, and setting it manually breaks the boundary.
   async postForm<T = any>(path: string, form: FormData): Promise<T> {
     if (!_config) throw new Error('ApiService not initialized');
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await doFetch(`${BASE}${path}`, {
       method: 'POST',
       headers: {
         'x-widget-key': _config.widgetKey,
@@ -57,7 +90,7 @@ export const ApiService = {
 
   async delete<T = any>(path: string): Promise<T> {
     if (!_config) throw new Error('ApiService not initialized');
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await doFetch(`${BASE}${path}`, {
       method: 'DELETE',
       headers: {
         'x-widget-key': _config.widgetKey,
@@ -72,7 +105,7 @@ export const ApiService = {
     if (!_config) throw new Error('ApiService not initialized');
     const url = new URL(`${BASE}${path}`);
     if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    const res = await fetch(url.toString(), {
+    const res = await doFetch(url.toString(), {
       headers: {
         'x-widget-key': _config.widgetKey,
         'x-session-id': _config.sessionId,
