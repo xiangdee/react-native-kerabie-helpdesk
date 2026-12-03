@@ -20,6 +20,9 @@ export interface UploadedAttachment {
 // manually since this SDK can't import server code.
 const ALLOWED_MIME = new Set([
   'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+  // The library picker now asks iOS for a Compatible (JPEG) copy, but a Files/document pick still hands over the
+  // original — the server converts these to JPEG on receipt (chat-attachment.queue.ts).
+  'image/heic', 'image/heif',
   'application/pdf', 'text/plain', 'text/csv',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -40,7 +43,8 @@ const MIME_ALIASES: Record<string, string> = {
   'text/comma-separated-values': 'text/csv', 'text/x-csv': 'text/csv', 'application/csv': 'text/csv', 'application/x-csv': 'text/csv',
 };
 const MIME_BY_EXTENSION: Record<string, string> = {
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', jpe: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+  heic: 'image/heic', heics: 'image/heic', heif: 'image/heif', heifs: 'image/heif',
   pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -83,6 +87,9 @@ export const AttachmentService = {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.8,
+      // iPhones store photos as HEIC, which this SDK's allowlist rejects client-side (no request ever reaches the
+      // server, hence no server-side error). "Compatible" makes iOS hand back a JPEG instead of the original HEIC.
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
     if (result.canceled || !result.assets?.[0]) return null;
 

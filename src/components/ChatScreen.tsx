@@ -188,9 +188,11 @@ export function ChatScreen({ onClose, theme, chatSettings, onBack }: Props) {
 
   // Pre-chat lead capture: no agent online AND no AI chatbot to fall back on
   // — the visitor has no way to get any reply right now, so ask for a way to
-  // follow up. Mirrors the web widget's offline-gated enrichment form
+  // follow up. Opt-in (offlineFormEnabled, default off): some organisations
+  // are offline more than they're online and don't want every visitor met by
+  // a form. Mirrors the web widget's offline-gated enrichment form
   // (ChatScreen.vue's showEnrichmentForm/isOfflineNoBot).
-  const isOfflineNoBot = ctx.onlineAgents === 0 && chatSettings?.chatbotEnabled !== true;
+  const isOfflineNoBot = ctx.onlineAgents === 0 && chatSettings?.chatbotEnabled !== true && chatSettings?.offlineFormEnabled === true;
   const preChat = usePreChat();
   const showPreChatForm =
     (chatSettings?.customerEnrichmentEnabled === true || isOfflineNoBot) && !preChat.alreadyAnswered && ctx.messages.length === 0;

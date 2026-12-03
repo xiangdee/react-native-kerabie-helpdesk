@@ -358,9 +358,21 @@ export function KerAbieProvider({
       // Restore this visitor's chat history — visitor:ready (the socket
       // handshake) only returns ids, never messages. Empty for a visitor who
       // hasn't sent anything yet (no conversation exists until they do).
+      // Retried: this runs on every fresh mount, including the one Android does when it has killed the app in the
+      // background and recreates it on reopen — exactly when the device's own network reacquisition can still be
+      // racing this request. One failed attempt here used to mean an empty "conversation gone" screen with nothing
+      // to retry it; a couple of short retries covers the time the connection usually takes to settle.
       try {
-        const history = await ApiService.get<{ conversationId: number | null; messages: any[] }>('/public/widget/messages');
-        if (history.messages?.length) setMessages(history.messages.map(mapIncomingMessage));
+        let history: { conversationId: number | null; messages: any[] } | null = null;
+        for (let attempt = 0; attempt < 3 && !history; attempt++) {
+          if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * attempt));
+          try {
+            history = await ApiService.get<{ conversationId: number | null; messages: any[] }>('/public/widget/messages');
+          } catch {
+            if (attempt === 2) throw new Error('history fetch failed');
+          }
+        }
+        if (history?.messages?.length) setMessages(history.messages.map(mapIncomingMessage));
       } catch {}
 
       // The conversation list: remembered copy first, then the server's answer. A failed request keeps what is shown.
@@ -380,10 +392,18 @@ export function KerAbieProvider({
         applySettings(s);
 
         // One continuous chat (single layout): the whole recent history, not just the latest conversation.
+        // Same retry reasoning as the fetch above — this one just as easily races the device's network coming back.
         if (s.layout === 'single' && s.chatHistoryEnabled !== false) {
-          ApiService.get<{ messages: any[] }>('/public/widget/messages', { all: '1' })
-            .then((all) => { if (all.messages?.length) setMessages(all.messages.map(mapIncomingMessage)); })
-            .catch(() => {});
+          (async () => {
+            for (let attempt = 0; attempt < 3; attempt++) {
+              if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * attempt));
+              try {
+                const all = await ApiService.get<{ messages: any[] }>('/public/widget/messages', { all: '1' });
+                if (all.messages?.length) setMessages(all.messages.map(mapIncomingMessage));
+                return;
+              } catch {}
+            }
+          })();
         }
       } catch {}
 
@@ -431,7 +451,11 @@ export function KerAbieProvider({
             const known = new Set(messagesRef.current.map((m) => m.id));
             const fresh = (history.messages ?? []).map(mapIncomingMessage).filter((m) => m.senderType !== 'visitor' && !known.has(m.id));
             if (!fresh.length) return;
-            setMessages((prev) => [...prev, ...fresh.filter((m) => !prev.some((p) => p.id === m.id))]);
+            // Appending at the end put replies that arrived while disconnected after messages the visitor sent on
+            // reconnecting, even when the missed reply is chronologically earlier — sorting by createdAt keeps the
+            // list in the order it was actually sent, the way it reads on reopening after the app was minimized.
+            setMessages((prev) => [...prev, ...fresh.filter((m) => !prev.some((p) => p.id === m.id))]
+              .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
             if (!isOpen) setUnreadCount((n) => n + fresh.length);
           })
           .catch(() => {});
@@ -441,7 +465,7 @@ export function KerAbieProvider({
         // Echo of a new conversation's first message — the earliest point its
         // server-assigned id is known.
         const draft = draftCreation.current;
-        if (draft && raw.conversationId && pendingTempIds.current.get(draft.tempId) === msg.body) {
+        if (draft && raw.conversationId && msg.senderType === 'visitor' && pendingTempIds.current.get(draft.tempId) === msg.body) {
           draftCreation.current = null;
           draft.resolve(raw.conversationId);
           setCurrentConversation((prev) => prev ?? newConversationState(raw.conversationId!));
@@ -459,9 +483,14 @@ export function KerAbieProvider({
             }
           }
 
-          // Replace a pending optimistic message that matches this incoming echo
-          const pendingMatch = [...pendingTempIds.current.entries()]
-            .find(([, body]) => body === msg.body);
+          // Replace a pending optimistic message that matches this incoming echo. Matching by body text alone would
+          // also catch an agent's or bot's reply that happens to say the same thing ("ok", "yes", a quick-reply
+          // label) — the visitor's own sent bubble would be overwritten with someone else's message and go missing,
+          // only to reappear out of order once its real echo arrived with nothing left to match. senderType must be
+          // the visitor's own for this to be a genuine echo of something this client sent.
+          const pendingMatch = msg.senderType === 'visitor'
+            ? [...pendingTempIds.current.entries()].find(([, body]) => body === msg.body)
+            : undefined;
           if (pendingMatch) {
             const [tid] = pendingMatch;
             pendingTempIds.current.delete(tid);
@@ -516,6 +545,25 @@ export function KerAbieProvider({
       }),
       socketService.on('online_agents', (data: any) => {
         setOnlineAgents(data.count ?? 0);
+      }),
+      // The server rejected a send: fail the oldest message still waiting for its echo right away, instead of
+      // after the 8s timer. The reason goes to the console for the app's developer, not to the visitor.
+      socketService.on('send_error', (err: { message?: string } | string | undefined) => {
+        const first = pendingTempIds.current.keys().next();
+        if (first.done) return;
+        const tid = first.value;
+        console.warn('[KerAbie] Message not sent:', typeof err === 'string' ? err : err?.message);
+        pendingTempIds.current.delete(tid);
+        const timer = pendingFailTimers.current.get(tid);
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          pendingFailTimers.current.delete(tid);
+        }
+        if (draftCreation.current?.tempId === tid) {
+          draftCreation.current.resolve(null);
+          draftCreation.current = null;
+        }
+        setMessages((prev) => prev.map((m) => m.id === tid ? { ...m, status: 'failed' as const } : m));
       }),
       // Backend emits 'chat:message:linkpreview' (chat.gateway.ts /
       // link-preview.queue.ts) — this was listening for a name ('link_preview')
