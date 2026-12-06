@@ -70,11 +70,6 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
     if (listening.current) return;
     listening.current = true;
     wanted.current = true;
-    if (__DEV__) console.log('[Kerabie wake] asking the phone to listen (SDK source, with audio logs)');
-    if (__DEV__ && Platform.OS === 'ios') {
-      // Another audio library (a call SDK) may have left the phone's audio session in a mode with no microphone.
-      try { console.log('[Kerabie wake] audio session before listening:', JSON.stringify(ExpoSpeechRecognitionModule.getAudioSessionCategoryAndOptionsIOS())); } catch (e) { console.log('[Kerabie wake] audio session could not be read:', String(e)); }
-    }
     try {
       ExpoSpeechRecognitionModule.start({
         lang: language,
@@ -83,11 +78,10 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
         requiresOnDeviceRecognition: onDeviceOnly,
         // Helps the engine hear the name as a word it should expect.
         contextualStrings: greetingHints(name),
-        // In development: loudness events show whether the microphone is delivering sound at all.
-        ...(__DEV__ ? { volumeChangeEventOptions: { enabled: true, intervalMillis: 250 } } : {}),
+        // TEST: the library's default mode (measurement) switches off the phone's input gain; try the plain default.
+        ...(Platform.OS === 'ios' ? { iosCategory: { category: 'playAndRecord' as const, categoryOptions: ['defaultToSpeaker' as const, 'allowBluetooth' as const], mode: 'default' as const } } : {}),
       });
-    } catch (e) {
-      if (__DEV__) console.log('[Kerabie wake] could not start:', String(e));
+    } catch {
       listening.current = false;
       failures.current += 1;
     }
@@ -96,7 +90,6 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
   // Decide whether to listen: enabled, in the foreground, permitted and supported.
   useEffect(() => {
     if (!enabled || !foreground) {
-      if (__DEV__) console.log('[Kerabie wake] not listening:', { enabled, foreground });
       stop();
       setState('off');
       return;
@@ -125,8 +118,6 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
 
   useSpeechRecognitionEvent('result', (event) => {
     const heard = event.results?.[0]?.transcript;
-    // In development, show what the phone heard, so a name it keeps mishearing can be added to `aliases`.
-    if (__DEV__ && heard) console.log('[Kerabie wake] heard:', JSON.stringify(heard), heardWake(heard, names.current) ? '-> wake' : '');
     if (!heard || !heardWake(heard, names.current)) return;
     // Stop first: the call that follows needs the microphone.
     stop();
@@ -143,37 +134,16 @@ export function useKerAbieWakeWord({ name, onWake, enabled = true, aliases, lang
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       if (!wanted.current) return;
-      if (failures.current >= MAX_FAILURES) {
-        if (__DEV__) console.log('[Kerabie wake] gave up after', failures.current, 'failures in a row');
-        return;
-      }
+      if (failures.current >= MAX_FAILURES) return;
       begin();
     }, RESTART_DELAY_MS);
   }, [begin]);
 
-  // Development only: where the chain stops when nothing is heard (microphone opened, sound arriving, speech detected).
-  const volumeTicks = useRef(0);
-  useSpeechRecognitionEvent('audiostart', () => { if (__DEV__) console.log('[Kerabie wake] microphone opened'); });
-  useSpeechRecognitionEvent('audioend', () => { if (__DEV__) console.log('[Kerabie wake] microphone closed'); });
-  useSpeechRecognitionEvent('speechstart', () => { if (__DEV__) console.log('[Kerabie wake] speech detected'); });
-  useSpeechRecognitionEvent('nomatch', () => { if (__DEV__) console.log('[Kerabie wake] speech heard but not understood'); });
-  useSpeechRecognitionEvent('volumechange', (e) => {
-    // Roughly every two seconds: -2 is silence, up to 10 for loud.
-    // Anything above silence is logged at once, so speaking shows up even between the two-second ticks.
-    if (__DEV__ && (e.value > -1.5 || volumeTicks.current++ % 8 === 0)) console.log('[Kerabie wake] sound level', e.value.toFixed(1), e.value > -1.5 ? '(sound)' : '');
-  });
-
-  useSpeechRecognitionEvent('start', () => {
-    if (__DEV__) console.log('[Kerabie wake] the phone started listening');
-  });
-
   useSpeechRecognitionEvent('end', () => {
-    if (__DEV__) console.log('[Kerabie wake] the phone stopped listening; starting again:', wanted.current);
     again();
   });
 
   useSpeechRecognitionEvent('error', (event) => {
-    if (__DEV__) console.log('[Kerabie wake] error:', event.error, event.message ?? '');
     // Hearing nothing for a while is normal, not a failure.
     if (event.error !== 'no-speech' && event.error !== 'aborted') failures.current += 1;
     if (event.error === 'not-allowed') {

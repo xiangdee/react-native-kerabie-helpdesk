@@ -86,6 +86,8 @@ class KerSocketService {
 
     this.socket.on('disconnect', () => this.emit('disconnect', undefined));
     this.socket.on('chat:message', (data: KerMessage) => this.emit('message', data));
+    // The server turns a message down with a WsException, which arrives as 'exception' instead of an echo.
+    this.socket.on('exception', (data: any) => this.emit('send_error', data));
     this.socket.on('agent:request', (data: AgentRequest) => this.emit('agent_request', data));
     this.socket.on('chat:typing', (data: any) => this.emit('typing', data));
     this.socket.on('chat:read', (data: any) => this.emit('read', data));
