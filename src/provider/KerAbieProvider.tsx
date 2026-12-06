@@ -918,9 +918,9 @@ export function KerAbieProvider({
       {children}
       {/* The screens the AI shows (a list to tap, a confirmation, an address box) are drawn by the chat window while it is open,
           and here when it is not, so they also show during live voice. Never both: two sheets cannot be on screen together. */}
-      {!(isOpen && (openMode === 'modal' || !hideFloatingButton)) && agentUi.element}
+      {!(isOpen && (openMode === 'modal' || !hideFloatingButton)) && <SdkErrorBoundary>{agentUi.element}</SdkErrorBoundary>}
       {campaigns.campaign && (
-        <CampaignBanner
+        <SdkErrorBoundary><CampaignBanner
           campaign={campaigns.campaign}
           theme={theme}
           name={mergedChatSettings.name ?? appName ?? ''}
@@ -939,7 +939,7 @@ export function KerAbieProvider({
               open();
             }
           }}
-        />
+        /></SdkErrorBoundary>
       )}
       {openMode === 'modal' && (
         <Modal

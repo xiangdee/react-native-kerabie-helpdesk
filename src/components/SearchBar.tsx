@@ -1,3 +1,4 @@
+import { SdkErrorBoundary } from './SdkErrorBoundary';
 import React, { useState } from 'react';
 import { Icon } from './Icon';
 import { ActivityIndicator, Animated, Image, StyleSheet, Text, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
@@ -21,7 +22,11 @@ interface Props {
  * nothing unless the org picked the search-bar launcher; KerAbieFloatingButton
  * is its bubble-mode counterpart, so apps can render both and let the dashboard decide.
  */
-export function KerAbieSearchBar({ style }: Props) {
+export function KerAbieSearchBar(props: Props) {
+  return <SdkErrorBoundary><SearchBarInner {...props} /></SdkErrorBoundary>;
+}
+
+function SearchBarInner({ style }: Props) {
   const ctx = useKerAbieContext();
   const { config, open, openWithDraft, isOpen } = ctx;
   const [text, setText] = useState('');

@@ -5,6 +5,7 @@ import { GradientLayer, gradientColors } from './GradientLayer';
 import { DEFAULT_PRIMARY_COLOR, usePalette } from '../theme/palette';
 import { useLauncherReveal } from '../hooks/useLauncherReveal';
 import { Icon } from './Icon';
+import { SdkErrorBoundary } from './SdkErrorBoundary';
 
 interface Props {
   style?: ViewStyle;
@@ -12,7 +13,12 @@ interface Props {
   badgeColor?: string;
 }
 
-export function KerAbieFloatingButton({ style, size = 56, badgeColor = '#ef4444' }: Props) {
+/** The launcher button. A crash while drawing it is reported and the button is simply not shown, never the host app's crash. */
+export function KerAbieFloatingButton(props: Props) {
+  return <SdkErrorBoundary><FloatingButtonInner {...props} /></SdkErrorBoundary>;
+}
+
+function FloatingButtonInner({ style, size = 56, badgeColor = '#ef4444' }: Props) {
   const ctx = useKerAbieContext();
   const { config, toggle, unreadCount } = ctx;
 

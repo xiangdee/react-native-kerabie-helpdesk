@@ -1,3 +1,4 @@
+import { SdkErrorBoundary } from '../components/SdkErrorBoundary';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { useKerAbieContext } from '../provider/KerAbieContext';
@@ -23,7 +24,11 @@ interface Props {
  * A "Call us" button and the call screen it opens. Renders nothing when calls are off in the dashboard or the plan
  * has no minutes left, so it is safe to leave in your layout.
  */
-export function KerAbieCallButton({ variant = 'button', video = false, label = 'Call us', style, manageAudioSession, otherCallActive }: Props) {
+export function KerAbieCallButton(props: Props) {
+  return <SdkErrorBoundary><CallButtonInner {...props} /></SdkErrorBoundary>;
+}
+
+function CallButtonInner({ variant = 'button', video = false, label = 'Call us', style, manageAudioSession, otherCallActive }: Props) {
   const call = useKerAbieCall({ manageAudioSession, otherCallActive });
   const { config } = useKerAbieContext();
   const palette = usePalette(config.theme);

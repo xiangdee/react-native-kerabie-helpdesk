@@ -1,3 +1,4 @@
+import { reportApiFailure } from './errorReporter';
 const BASE = 'https://api.kerabie.com';
 const TIMEOUT_MS = 20_000;
 
@@ -20,6 +21,18 @@ let _config: ApiConfig | null = null;
  * safe regardless of method.
  */
 async function doFetch(url: string, init: RequestInit): Promise<Response> {
+  // Reports a request that failed for good (after the retry below): no answer, or a server error.
+  try {
+    const res = await doFetchInner(url, init);
+    if (res.status >= 500) reportApiFailure(init.method ?? 'GET', url, res.status);
+    return res;
+  } catch (err) {
+    reportApiFailure(init.method ?? 'GET', url, undefined, err);
+    throw err;
+  }
+}
+
+async function doFetchInner(url: string, init: RequestInit): Promise<Response> {
   const attempt = async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

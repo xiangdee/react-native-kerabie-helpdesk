@@ -61,4 +61,40 @@ export function installGlobalErrorHandlers(): void {
       previous?.(error, isFatal);
     });
   } catch { /* best effort */ }
+
+  // Promise rejections nobody handled. Production only: the tracker is a single slot shared with React Native, and in
+  // development it is the one that warns the host app's developer. Only rejections whose stack is ours are reported.
+  if (!__DEV__) {
+    try {
+      // Hermes has one slot for this, shared with the host app (Kerabie's own apps use the same registry): the first to
+      // start installs the tracker, later ones just add a listener, so nobody overwrites anybody.
+      const g = globalThis as any;
+      if (!g.__kerabieRejectionListeners) {
+        g.__kerabieRejectionListeners = [];
+        g.HermesInternal?.enablePromiseRejectionTracker?.({
+          allRejections: true,
+          onUnhandled: (_id: number, error: unknown) => {
+            for (const l of g.__kerabieRejectionListeners) { try { l(error); } catch { /* ignore */ } }
+          },
+        });
+      }
+      g.__kerabieRejectionListeners.push((error: unknown) => {
+        const { message, stack } = errorFrom(error);
+        if (stack && OURS.test(stack)) reportError({ type: 'unhandledrejection', message, stack });
+      });
+    } catch { /* best effort */ }
+  }
+}
+
+/** A request to the Kerabie API that failed for good: no answer, or a server error. No query string, no body. */
+export function reportApiFailure(method: string, url: string, status: number | undefined, err?: unknown): void {
+  try {
+    if (url.includes('client-errors')) return;
+    const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+    reportError({
+      type: 'handled',
+      message: `${method.toUpperCase()} ${path.replace(/\d+/g, ':id')} -> ${status ?? (err as Error)?.name ?? 'no response'}`,
+      context: { status },
+    });
+  } catch { /* reporting must never throw */ }
 }
