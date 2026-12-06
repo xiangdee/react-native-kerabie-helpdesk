@@ -32,7 +32,7 @@ const ALLOWED_MIME = new Set([
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/zip',
 ]);
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25 MB — matches MAX_ATTACHMENT_BYTES server-side
+const MAX_ATTACHMENT_BYTES = 40 * 1024 * 1024; // 40 MB — matches MAX_ATTACHMENT_BYTES server-side
 
 // Phones and Android label a file with whatever their own system calls it, so a good JPEG, zip or CSV can arrive as a
 // type that is not on the list. Mirrors normalizeMime in the backend's attachment-validation.util.ts (the server checks
@@ -134,7 +134,7 @@ export const AttachmentService = {
    */
   async uploadAndPoll(file: PickedFile): Promise<UploadedAttachment> {
     if (file.size && file.size > MAX_ATTACHMENT_BYTES) {
-      throw new Error(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is 25 MB.`);
+      throw new Error(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is 40 MB.`);
     }
     const mimeType = normalizeMime(file.mimeType, file.name);
     if (!ALLOWED_MIME.has(mimeType)) {

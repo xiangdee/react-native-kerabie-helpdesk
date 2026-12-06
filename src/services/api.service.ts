@@ -88,6 +88,15 @@ export const ApiService = {
     return res.json();
   },
 
+  /** Error reports from the SDK itself. Works before init (no key yet) and never throws; the server answers 204. */
+  async reportClientError(body: Record<string, unknown>): Promise<void> {
+    await doFetch(`${BASE}/public/client-errors`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, widgetKey: _config?.widgetKey }),
+    }).catch(() => {});
+  },
+
   async delete<T = any>(path: string): Promise<T> {
     if (!_config) throw new Error('ApiService not initialized');
     const res = await doFetch(`${BASE}${path}`, {

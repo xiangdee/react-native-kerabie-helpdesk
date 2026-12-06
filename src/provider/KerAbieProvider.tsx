@@ -23,6 +23,8 @@ import { StorageService } from '../services/storage.service';
 import { NotificationService, expoNotificationAdapter } from '../services/notification.service';
 import { KerAbieDeepLinkService } from '../services/deeplink.service';
 import { WidgetShell } from '../components/WidgetShell';
+import { SdkErrorBoundary } from '../components/SdkErrorBoundary';
+import { installGlobalErrorHandlers } from '../services/errorReporter';
 import { useAgentUi } from '../agent/AgentUi';
 import { CampaignBanner } from '../components/CampaignBanner';
 import { contextMessage } from './contextMessage';
@@ -578,6 +580,8 @@ export function KerAbieProvider({
     return () => { unsubs.forEach((u) => u()); };
   }, [isOpen]);
 
+  useEffect(() => { installGlobalErrorHandlers(); }, []);
+
   // The app's screen (the `screen` prop) goes to the server so agents see where the visitor is.
   useEffect(() => {
     if (screen) socketService.setScreen(screen);
@@ -944,12 +948,12 @@ export function KerAbieProvider({
           presentationStyle="pageSheet"
           onRequestClose={close}
         >
-          <WidgetShell onClose={close} theme={theme} chatSettings={mergedChatSettings} />
+          <SdkErrorBoundary><WidgetShell onClose={close} theme={theme} chatSettings={mergedChatSettings} /></SdkErrorBoundary>
         </Modal>
       )}
       {openMode !== 'modal' && !hideFloatingButton && isOpen && (
         <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, top: 0, pointerEvents: 'box-none' }}>
-          <WidgetShell onClose={close} theme={theme} chatSettings={mergedChatSettings} />
+          <SdkErrorBoundary><WidgetShell onClose={close} theme={theme} chatSettings={mergedChatSettings} /></SdkErrorBoundary>
         </View>
       )}
     </KerAbieContext.Provider>
