@@ -24,7 +24,7 @@ import { NotificationService, expoNotificationAdapter } from '../services/notifi
 import { KerAbieDeepLinkService } from '../services/deeplink.service';
 import { WidgetShell } from '../components/WidgetShell';
 import { SdkErrorBoundary } from '../components/SdkErrorBoundary';
-import { installGlobalErrorHandlers } from '../services/errorReporter';
+import { installGlobalErrorHandlers, reportError } from '../services/errorReporter';
 import { useAgentUi } from '../agent/AgentUi';
 import { CampaignBanner } from '../components/CampaignBanner';
 import { contextMessage } from './contextMessage';
@@ -555,6 +555,8 @@ export function KerAbieProvider({
         if (first.done) return;
         const tid = first.value;
         console.warn('[KerAbie] Message not sent:', typeof err === 'string' ? err : err?.message);
+        // Handled here, so no global handler sees it: send the real server reason to us as well.
+        reportError({ type: 'handled', message: `Message not sent: ${typeof err === 'string' ? err : err?.message ?? 'unknown'}` });
         pendingTempIds.current.delete(tid);
         const timer = pendingFailTimers.current.get(tid);
         if (timer !== undefined) {
