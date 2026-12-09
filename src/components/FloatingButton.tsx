@@ -1,6 +1,7 @@
 import React from 'react';
 import { Animated, Image, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useKerAbieContext } from '../provider/KerAbieContext';
+import type { KerBubbleOffset } from '../types';
 import { GradientLayer, gradientColors } from './GradientLayer';
 import { DEFAULT_PRIMARY_COLOR, usePalette } from '../theme/palette';
 import { useLauncherReveal } from '../hooks/useLauncherReveal';
@@ -28,7 +29,7 @@ function FloatingButtonInner({ style, size = 56, badgeColor = '#ef4444' }: Props
   // Nothing until the org's settings arrive; and if the org picked the search-bar launcher, <KerAbieSearchBar /> renders that.
   if (!config.configReady || config.launcherType === 'searchbar') return null;
 
-  const posStyle = getPositionStyle(config.position);
+  const posStyle = getPositionStyle(config.position, config.offset);
   // The web widget's launcher without its text is a circle, or square when the org chose square corners; this matches.
   const radius = config.theme.borderRadius === 'none' ? 0 : size / 2;
 
@@ -70,13 +71,18 @@ function FloatingButtonInner({ style, size = 56, badgeColor = '#ef4444' }: Props
   );
 }
 
-function getPositionStyle(position: string): ViewStyle {
+function getPositionStyle(position: string, offset: KerBubbleOffset = {}): ViewStyle {
   const base: ViewStyle = { position: 'absolute' };
+  // offset.y: further from the top/bottom edge. offset.x: further from the left/right edge.
+  // Positive always means "further from the near edge", regardless of which corner is active —
+  // same contract as the web widget's --ker-offset-x/--ker-offset-y.
+  const dx = offset.x ?? 0;
+  const dy = offset.y ?? 0;
   switch (position) {
-    case 'bottom-left': return { ...base, bottom: 24, left: 20 };
-    case 'top-right': return { ...base, top: 60, right: 20 };
-    case 'top-left': return { ...base, top: 60, left: 20 };
-    default: return { ...base, bottom: 24, right: 20 };
+    case 'bottom-left': return { ...base, bottom: 24 + dy, left: 20 + dx };
+    case 'top-right': return { ...base, top: 60 + dy, right: 20 + dx };
+    case 'top-left': return { ...base, top: 60 + dy, left: 20 + dx };
+    default: return { ...base, bottom: 24 + dy, right: 20 + dx };
   }
 }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import type { BubblePosition, KerTheme } from '../types';
+import type { BubblePosition, KerBubbleOffset, KerTheme } from '../types';
 import type { KerCampaign } from '../utils/campaignRules';
 import { GradientLayer, gradientColors } from './GradientLayer';
 import { DEFAULT_PRIMARY_COLOR } from '../theme/palette';
@@ -11,6 +11,8 @@ interface Props {
   theme: KerTheme;
   name: string;
   position: BubblePosition;
+  /** See `KerBubbleOffset` — same nudge applied to the launcher, so the banner stays stacked above it. */
+  offset?: KerBubbleOffset;
   /** Tapping the message (or "Reply") opens the chat. */
   onOpen: () => void;
   /** Tapping the campaign's button. */
@@ -19,12 +21,15 @@ interface Props {
 }
 
 /** The proactive message shown above the launcher — mirrors the web widget's CampaignBubble. */
-export function CampaignBanner({ campaign, theme, name, position, onOpen, onCta, onDismiss }: Props) {
-  const side = position === 'bottom-left' ? { left: 16 } : { right: 16 };
+export function CampaignBanner({ campaign, theme, name, position, offset = {}, onOpen, onCta, onDismiss }: Props) {
+  const dx = offset.x ?? 0;
+  const dy = offset.y ?? 0;
+  const side = position === 'bottom-left' ? { left: 16 + dx } : { right: 16 + dx };
+
   const accent = theme.primaryColor ?? DEFAULT_PRIMARY_COLOR;
 
   return (
-    <View style={[styles.wrap, side]} pointerEvents="box-none">
+    <View style={[styles.wrap, side, { bottom: 96 + dy }]} pointerEvents="box-none">
       <View style={styles.card}>
         {campaign.imageUrl ? (
           <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>

@@ -145,6 +145,7 @@ export default function App() {
 | Prop | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `position` | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left"` | `"bottom-right"` | Position of the auto-rendered floating button. |
+| `offset` | `{ x?: number; y?: number }` | `{}` | Nudges the launcher (and the campaign banner/search bar stacked off it) off its corner, in points — e.g. to clear a bottom tab bar. `y` pushes it further from the top/bottom edge, `x` further from the left/right edge; positive always means "further from the near edge", regardless of which corner `position` is. |
 | `defaultOpen` | `boolean` | `false` | Open the chat immediately on mount. |
 | `hideFloatingButton` | `boolean` | `false` | Hide the auto-rendered button. Use your own trigger with `useKerAbieChat().open()`. |
 

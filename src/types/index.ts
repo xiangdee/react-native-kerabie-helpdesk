@@ -167,6 +167,17 @@ export interface KerTicketMessage {
 export type OpenMode = 'modal' | 'sheet' | 'push';
 export type BubblePosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 
+/**
+ * Nudges the launcher (and the campaign banner/search bar that stack off it) off its corner —
+ * e.g. to clear a host app's bottom tab bar. Points, additive to the position's base inset;
+ * positive always means "further from the near edge" on both axes, regardless of which corner
+ * is active. Mirrors the web widget's window.Kerabie.setOffset()/KERConfig.offset.
+ */
+export interface KerBubbleOffset {
+  x?: number;
+  y?: number;
+}
+
 export interface KerNavigationRoute {
   /** The screen to navigate to */
   type: 'conversation' | 'inbox';
@@ -261,6 +272,8 @@ export interface KerAbieProviderProps {
   user?: KerUser;
   theme?: KerTheme;
   position?: BubblePosition;
+  /** See `KerBubbleOffset`. */
+  offset?: KerBubbleOffset;
   defaultOpen?: boolean;
   hideFloatingButton?: boolean;
   /**
@@ -363,7 +376,7 @@ export interface KerAbieContextValue {
 
   // Config
   callAction: React.ReactNode;
-  config: Required<Pick<KerAbieProviderProps, 'openMode' | 'position' | 'hideFloatingButton'>> & {
+  config: Required<Pick<KerAbieProviderProps, 'openMode' | 'position' | 'hideFloatingButton' | 'offset'>> & {
     theme: KerTheme;
     widgetKey: string;
     /** From /public/widget/init — gates whether the host app should show a ticket entry point at all. */

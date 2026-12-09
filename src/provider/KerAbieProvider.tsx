@@ -88,6 +88,7 @@ export function KerAbieProvider({
   user: initialUser,
   theme: themeProp,
   position = 'bottom-right',
+  offset = {},
   agent,
   defaultOpen = false,
   hideFloatingButton = false,
@@ -901,6 +902,7 @@ export function KerAbieProvider({
       widgetKey,
       openMode,
       position,
+      offset,
       hideFloatingButton,
       theme,
       ticketsEnabled,
@@ -927,6 +929,7 @@ export function KerAbieProvider({
           theme={theme}
           name={mergedChatSettings.name ?? appName ?? ''}
           position={position}
+          offset={offset}
           onDismiss={campaigns.dismiss}
           onOpen={() => { campaigns.engage(false); open(); }}
           onCta={() => {

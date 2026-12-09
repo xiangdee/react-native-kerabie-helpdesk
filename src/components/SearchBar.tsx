@@ -42,6 +42,7 @@ function SearchBarInner({ style }: Props) {
   if (!config.configReady || config.launcherType !== 'searchbar' || config.hideFloatingButton || isOpen) return null;
 
   const atTop = config.position?.startsWith('top');
+  const dy = config.offset?.y ?? 0;
 
   const pick = async (kind: 'photo' | 'document') => {
     setShowChooser(false);
@@ -119,7 +120,7 @@ function SearchBarInner({ style }: Props) {
   );
 
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.wrapper, atTop ? { top: 60 } : { bottom: 24 }, style, reveal]}>
+    <Animated.View pointerEvents="box-none" style={[styles.wrapper, atTop ? { top: 60 + dy } : { bottom: 24 + dy }, style, reveal]}>
       {/* At the top edge the staged file sits below the bar, not above it. */}
       {atTop ? <>{bar}{notes}</> : <>{notes}{bar}</>}
     </Animated.View>
