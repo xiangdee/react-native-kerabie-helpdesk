@@ -177,6 +177,9 @@ export function KerAbieProvider({
   const [conversationsLoaded, setConversationsLoaded] = useState(false);
   const [currentConversation, setCurrentConversation] = useState<KerConversation | null>(null);
   const [messages, setMessages] = useState<KerMessage[]>([]);
+  // Live translation (see chat.gateway.ts offerReplyLanguage): the one-time offer, and the language they chose.
+  const [langSuggestion, setLangSuggestion] = useState<{ conversationId: number; lang: string; name: string } | null>(null);
+  const [replyLang, setReplyLang] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [isAiTyping, setIsAiTyping] = useState(false);
   const [chatDraft, setChatDraft] = useState<{ text: string } | null>(null);
@@ -574,6 +577,10 @@ export function KerAbieProvider({
       // link-preview.queue.ts) — this was listening for a name ('link_preview')
       // the server never sends, so a link's preview never reached the
       // visitor's own chat window once fetched.
+      socketService.on<{ conversationId: number; lang: string; name: string }>('lang_suggest', (d) => setLangSuggestion(d)),
+      socketService.on<{ conversationId: number; replyLang?: string | null }>('translation', (d) => {
+        if (d.replyLang !== undefined) setReplyLang(d.replyLang);
+      }),
       socketService.on<{ messageId: number; linkPreview: KerLinkPreview }>('chat:message:linkpreview', (data) => {
         setMessages((prev) =>
           prev.map((m) => (m.id === data.messageId ? { ...m, linkPreview: data.linkPreview } : m)),
@@ -721,6 +728,37 @@ export function KerAbieProvider({
       setRemoteChatSettings((prev) => ({ ...prev, guidedGreeting: r.guidedGreeting ?? null }));
     } catch {}
   }, []);
+
+  // The offer and the chosen language belong to one conversation: starting or switching to another begins afresh.
+  const activeConversationId = currentConversation?.id ?? null;
+  useEffect(() => { setLangSuggestion(null); setReplyLang(null); }, [activeConversationId]);
+
+  const answerLangOffer = useCallback(async (accept: boolean) => {
+    if (!langSuggestion) return;
+    try {
+      await socketService.setReplyLang(langSuggestion.conversationId, accept ? langSuggestion.lang : null);
+      if (accept) setReplyLang(langSuggestion.lang);
+      else setLangSuggestion(null);
+    } catch { /* the offer stays so they can tap again */ }
+  }, [langSuggestion]);
+
+  const setReplyLanguage = useCallback(async (on: boolean) => {
+    const conversationId = langSuggestion?.conversationId ?? currentConversation?.id;
+    if (!conversationId) return;
+    const next = on ? langSuggestion?.lang ?? null : null;
+    if (on && !next) return;
+    try {
+      await socketService.setReplyLang(conversationId, next);
+      setReplyLang(next);
+    } catch { /* unchanged */ }
+  }, [langSuggestion, currentConversation?.id]);
+
+  const translateMessage = useCallback(async (msg: KerMessage): Promise<string | null> => {
+    const conversationId = currentConversation?.id;
+    const to = langSuggestion?.lang;
+    if (!conversationId || !to) return null;
+    try { return await socketService.translateMessage(conversationId, msg.id, to); } catch { return null; }
+  }, [currentConversation?.id, langSuggestion?.lang]);
 
   const retryMessage = useCallback(
     async (msg: KerMessage) => {
@@ -874,6 +912,11 @@ export function KerAbieProvider({
     sendMessage,
     refreshGreeting,
     retryMessage,
+    langSuggestion,
+    replyLang,
+    answerLangOffer,
+    setReplyLanguage,
+    translateMessage,
     isTyping,
     isAiTyping,
     onlineAgents,

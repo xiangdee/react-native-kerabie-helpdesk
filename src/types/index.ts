@@ -337,6 +337,16 @@ export interface KerAbieContextValue {
   /** `choice` marks a tap on a guided flow's button; `body` is then the button's label. */
   sendMessage: (body: string, attachments?: KerAttachment[], choice?: { flowId: string; choiceId: string }) => Promise<void>;
   retryMessage: (msg: KerMessage) => Promise<void>;
+  /** Set once the customer writes in another language than the team's: the one-time offer to read replies in it. */
+  langSuggestion: { conversationId: number; lang: string; name: string } | null;
+  /** The language the customer chose to read replies in; null until they choose (replies then arrive as written). */
+  replyLang: string | null;
+  /** Accepts (true) or declines (false) the offer; accepting later turns translation of replies on. */
+  answerLangOffer: (accept: boolean) => Promise<void>;
+  /** Turns replies in the customer's language on or off again (the offer itself is only made once). */
+  setReplyLanguage: (on: boolean) => Promise<void>;
+  /** "Translate" on one reply into the customer's language; null when it is already in it. */
+  translateMessage: (msg: KerMessage) => Promise<string | null>;
   /** Asks again for the guided flow's opening question for the screen the visitor is on now (it can differ by page). */
   refreshGreeting: () => Promise<void>;
   isTyping: boolean;

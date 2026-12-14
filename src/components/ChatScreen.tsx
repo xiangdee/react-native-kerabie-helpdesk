@@ -175,6 +175,7 @@ export function ChatScreen({ onClose, theme, chatSettings, onBack }: Props) {
       theme={theme}
       onRetry={item.status === 'failed' ? () => ctx.retryMessage(item) : undefined}
       onPressImage={setViewingImageUri}
+      onTranslate={!ctx.replyLang && ctx.langSuggestion ? ctx.translateMessage : undefined}
     />
   );
 
@@ -334,6 +335,21 @@ export function ChatScreen({ onClose, theme, chatSettings, onBack }: Props) {
             <Text style={[styles.attachChoiceText, { color: palette.text, fontFamily: theme.fontFamily }]}>Document</Text>
           </TouchableOpacity>
         </KerModal>
+
+        {/* One-time, inline offer (never a modal): the customer wrote in another language than the team's. */}
+        {!!ctx.langSuggestion && !ctx.replyLang && ctx.currentConversation?.status !== 'resolved' && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingVertical: 6 }}>
+            <Text style={{ fontSize: 12, color: palette.textMuted, fontFamily: theme.fontFamily }}>
+              Show replies in {ctx.langSuggestion.name}?
+            </Text>
+            <TouchableOpacity onPress={() => ctx.answerLangOffer(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: palette.accent, fontFamily: theme.fontFamily }}>Yes</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => ctx.answerLangOffer(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: palette.textMuted, fontFamily: theme.fontFamily }}>No</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <InputBar
           value={text}

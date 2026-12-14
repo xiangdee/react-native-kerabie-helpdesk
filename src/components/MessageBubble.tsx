@@ -13,6 +13,8 @@ interface Props {
   theme: KerTheme;
   onRetry?: () => void;
   onPressImage?: (uri: string) => void;
+  /** Offered on a reply when the customer writes in another language and has not chosen one yet; resolves the translation, or null. */
+  onTranslate?: (msg: KerMessage) => Promise<string | null>;
 }
 
 // Splits message text into plain/link segments so a bare URL renders as a
@@ -148,8 +150,27 @@ function hostnameOf(url: string): string {
   return match ? match[1] : url;
 }
 
-export function MessageBubble({ message, theme, onRetry, onPressImage }: Props) {
+export function MessageBubble({ message, theme, onRetry, onPressImage, onTranslate }: Props) {
   const isVisitor = message.senderType === 'visitor';
+  // A reply the team wrote may arrive already translated (metadata.originalBody holds their own words), or the
+  // customer can translate one on request. Shown per message, never stored.
+  const [showOther, setShowOther] = useState(false);
+  const [onDemand, setOnDemand] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [untranslatable, setUntranslatable] = useState(false);
+  const stored: string | undefined = !isVisitor ? message.metadata?.originalBody : undefined;
+  const otherVersion = stored ?? onDemand;
+  const shownBody = showOther && otherVersion ? (stored ? stored : onDemand!) : message.body;
+  const canTranslate = !isVisitor && !stored && !onDemand && !untranslatable && !!onTranslate && !!message.body
+    && (message.type ?? 'text') === 'text' && typeof message.id === 'number' && !message.streaming && message.status !== 'pending' && message.status !== 'failed';
+  const toggleLabel = stored || onDemand ? (showOther ? (stored ? 'Show translated' : 'Show original') : (stored ? 'Show original' : 'Show original')) : null;
+  const translate = async () => {
+    if (!onTranslate || translating) return;
+    setTranslating(true);
+    const out = await onTranslate(message);
+    setTranslating(false);
+    if (out) { setOnDemand(out); setShowOther(true); } else setUntranslatable(true);
+  };
   const isBot = message.senderType === 'bot';
   const isPending = message.status === 'pending';
   const isFailed = message.status === 'failed';
@@ -254,7 +275,7 @@ export function MessageBubble({ message, theme, onRetry, onPressImage }: Props) 
             chat widget. */}
         {(!!message.body || message.streaming) && (
           <Text style={[styles.body, { color: textColor, fontFamily: theme.fontFamily }]}>
-            {linkifySegments(message.body).map((seg, i) =>
+            {linkifySegments(shownBody).map((seg, i) =>
               seg.isLink ? (
                 <Text
                   key={i}
@@ -269,6 +290,20 @@ export function MessageBubble({ message, theme, onRetry, onPressImage }: Props) 
             )}
             {message.streaming && <BlinkingCursor color={textColor} />}
           </Text>
+        )}
+
+        {(!!toggleLabel || canTranslate) && (
+          <TouchableOpacity
+            onPress={toggleLabel ? () => setShowOther((v) => !v) : translate}
+            disabled={translating}
+            activeOpacity={0.7}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            style={{ marginTop: 6, opacity: translating ? 0.6 : 0.8 }}
+          >
+            <Text style={{ fontSize: 11.5, textDecorationLine: 'underline', color: palette.textMuted, fontFamily: theme.fontFamily }}>
+              {translating ? 'Translating…' : (toggleLabel ?? 'Translate')}
+            </Text>
+          </TouchableOpacity>
         )}
 
         {/* Link preview — arrives async via the 'chat:message:linkpreview' socket event, after the message itself */}

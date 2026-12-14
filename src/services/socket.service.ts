@@ -99,6 +99,9 @@ class KerSocketService {
     this.socket.on('agents:online', (data: any) => this.emit('online_agents', data));
     this.socket.on('chat:status_change', (data: any) => this.emit('conversation_updated', data));
     this.socket.on('chat:message:linkpreview', (data: any) => this.emit('link_preview', data));
+    // Live translation: the one-time offer to read replies in the customer's language, and a change to that choice.
+    this.socket.on('chat:lang-suggest', (data: any) => this.emit('lang_suggest', data));
+    this.socket.on('chat:translation', (data: any) => this.emit('translation', data));
     // AI reply streaming (see chat.gateway.ts runChatbot) — start fires once
     // the first token arrives, chunk on every subsequent token, then the
     // normal 'chat:message' carries the persisted final message with a
@@ -169,6 +172,36 @@ class KerSocketService {
         ...(this.agentSource ? { agent: agent ?? {} } : {}),
       });
     });
+  }
+
+  /** One request/response round trip: the server answers with a plain event, or an 'exception'. */
+  private request<T>(event: string, payload: unknown, replyEvent: string): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const socket = this.socket;
+      if (!socket?.connected) return reject(new Error('Not connected'));
+      const cleanup = () => {
+        clearTimeout(timer);
+        socket.off(replyEvent, onReply);
+        socket.off('exception', onException);
+      };
+      const timer = setTimeout(() => { cleanup(); reject(new Error('Timed out')); }, 15000);
+      const onReply = (data: T) => { cleanup(); resolve(data); };
+      const onException = (err: any) => { cleanup(); reject(new Error(typeof err === 'string' ? err : err?.message ?? 'Rejected')); };
+      socket.once(replyEvent, onReply);
+      socket.once('exception', onException);
+      socket.emit(event, payload);
+    });
+  }
+
+  /** The customer accepts (`lang`) or declines (null) replies in their own language. */
+  async setReplyLang(conversationId: number, lang: string | null): Promise<void> {
+    await this.request('visitor:set-reply-lang', { conversationId, lang }, 'visitor:reply-lang-set');
+  }
+
+  /** "Translate" under one reply: the text in `to`, or null when it is already in that language / translation is unavailable. */
+  async translateMessage(conversationId: number, messageId: number | string, to: string): Promise<string | null> {
+    const res = await this.request<{ translated: string | null }>('visitor:translate', { conversationId, messageId, to }, 'visitor:translated');
+    return res.translated;
   }
 
   /** Sets where the agent's details come from, or null when the app has no agent. */
